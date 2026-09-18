@@ -35,7 +35,7 @@
 	
 	<jackson.version>2.21.2</jackson.version>
 	<jackson2.version>2.21</jackson2.version>
-	<bcastle.version>1.84</bcastle.version>
+	<bcastle.version>1.85</bcastle.version>
 	<slf4j.version>1.7.36</slf4j.version>		
   </properties>
 
