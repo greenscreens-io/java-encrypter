@@ -11,7 +11,7 @@ import io.greenscreens.client.Builder.ExpirationMode;
 
 public class ClientExample {
 
-	public static final String URL  = "http://localhost";
+	public static final String URL  = "http://localhost:9080";
 	public static final String SSL_URL = "https://localhost:8443";
 	
 	public static void main(String[] args) throws Exception {
@@ -28,14 +28,14 @@ public class ClientExample {
 	 * @throws Exception
 	 */
 	public static void testPlain() throws Exception {
-		Builder builder = Builder.get(URL, 1568658458, null, null);
-		builder.setUUID("0").setHost("DEMO");
-		builder.setUser("QSECOFR").setPassword("QSECOFR");
-		builder.setDisplayName("DSPGSADMIN");
+		Builder builder = Builder.get(URL, 2120041804, null, null);
+		builder.setUUID("DEMO").setHost("DEMO");
+		builder.setUser("DEMO").setPassword("DEMO");
+		//builder.setDisplayName("DSPGSADMIN");
 		builder.setIpAddress("127.0.0.1");
 		
 		builder.setExpiration(30, TimeUnit.SECONDS);
-		// If FLEXIBLE - don't close connection - show sigon 
+		// If FLEXIBLE - don't close connection - show sign-on 
 		builder.setExpirationMode(ExpirationMode.FLEXIBLE);
 
 		System.out.println(builder.toJSON());

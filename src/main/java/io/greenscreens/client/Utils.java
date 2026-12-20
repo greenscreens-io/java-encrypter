@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2015 - 2023 Green Screens Ltd.
+ * Copyright (C) 2015 - 2027 Green Screens Ltd.
  */
 package io.greenscreens.client;
 
@@ -77,6 +77,14 @@ public enum Utils {
 		return normalize(err);
 	}
 	
+	/**
+	 * Safe string length
+	 * @param data
+	 * @return
+	 */
+	public static int length(final String data) {
+		return normalize(data, "").length();
+	}
 	
 	/**
 	 * Prevent null string
@@ -121,6 +129,79 @@ public enum Utils {
 		return normalize(data).length() > 0;
 	}
 	
+	
+	/**
+	 * Blank padding for AES algorithm
+	 * 
+	 * @param source
+	 * @return
+	 */
+	public static String padString(final String source) {
+
+		final char paddingChar = ' ';
+		final int size = 16;
+		final int x = source.length() % size;
+		final int padLength = size - x;
+
+		final StringBuilder sb = new StringBuilder(source);
+
+		for (int i = 0; i < padLength; i++) {
+			sb.append(paddingChar);
+		}
+
+		return sb.toString();
+	}
+	
+
+
+	/**
+	 * Converts raw bytes to string hex
+	 * 
+	 * @param data
+	 * @return
+	 */
+	public static String bytesToHex(final byte[] data) {
+
+		if (Objects.isNull(data)) {
+			return null;
+		}
+
+		int len = data.length;
+		final StringBuilder sb = new StringBuilder();
+
+		for (int i = 0; i < len; i++) {
+			if ((data[i] & 0xFF) < 16) {
+				sb.append("0");
+				sb.append(Integer.toHexString(data[i] & 0xFF));
+			} else {
+				sb.append(Integer.toHexString(data[i] & 0xFF));
+			}
+		}
+		return sb.toString();
+	}
+
+	/**
+	 * Convert string hex to raw byte's
+	 * 
+	 * @param str
+	 * @return
+	 */
+	public static byte[] hexToBytes(final String str) {
+
+		if (Objects.isNull(str) || str.length() < 2) {
+			return null;
+		}
+
+		final int len = str.length() / 2;
+		byte[] buffer = new byte[len];
+
+		for (int i = 0; i < len; i++) {
+			buffer[i] = (byte) Integer.parseInt(str.substring(i * 2, i * 2 + 2), 16);
+		}
+
+		return buffer;
+	}
+	
 	/**
 	 * Plain Java HTTP get
 	 * @param urlString
@@ -137,9 +218,10 @@ public enum Utils {
         connection.setReadTimeout(5000);    // optional
 
         final int status = connection.getResponseCode();
-
+        final boolean isError = status >= HttpURLConnection.HTTP_BAD_REQUEST;
+        
         InputStream inputStream;
-        if (status >= HttpURLConnection.HTTP_BAD_REQUEST) {
+        if (isError) {
             inputStream = connection.getErrorStream();
         } else {
             inputStream = connection.getInputStream();
@@ -156,6 +238,10 @@ public enum Utils {
         reader.close();
         connection.disconnect();
 
+        if (isError) {
+        	throw new IOException(response.toString());
+        }
+        
         return response.toString();
     }
 

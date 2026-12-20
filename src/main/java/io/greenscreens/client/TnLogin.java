@@ -57,7 +57,8 @@ class TnLogin {
 	/**
 	 * Client IP address, used for IP filtering engine
 	 */
-	private String ipAddress;
+	private String ipAddress;	// GSv5
+	private String ip;			// GSv6
 	
 	/**
 	 * Fingerprint (Application ID for mobile app)
@@ -187,6 +188,15 @@ class TnLogin {
 	public void setCommonName(String commonName) {
 		this.commonName = commonName;
 	}
+
+	public String getIp() {
+		return ip;
+	}
+	
+	public void setIp(String ip) {
+		this.ip = ip;
+	}
+
 	
 	public String getIpAddress() {
 		return ipAddress;

@@ -1,18 +1,18 @@
 /*
- * Copyright (C) 2015 - 2023 Green Screens Ltd.
+ * Copyright (C) 2015 - 2027 Green Screens Ltd.
  */
 package io.greenscreens.client;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
-import java.security.SecureRandom;
+import java.security.spec.AlgorithmParameterSpec;
 import java.util.Arrays;
 import java.util.Objects;
 
 import javax.crypto.Cipher;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -25,32 +25,37 @@ import org.slf4j.LoggerFactory;
 final class Aes {
 
 	private static Logger LOG = LoggerFactory.getLogger(Aes.class);
+
+	private static final Charset ASCII = StandardCharsets.US_ASCII;
+	private static final Charset UTF8 = StandardCharsets.UTF_8;
 	
-	final private static Charset UTF8 = StandardCharsets.UTF_8;
-	final private static byte[] ALPHANUM = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".getBytes();
+	private static final String AES_GCM = "AES/GCM/NoPadding";
+	private static final String AES_CTR = "AES/CTR/NoPadding";
+
+	/**
+	 * Use SunJCE as it might support hardware AES-NI.
+	 * BouncyCastle does not support it. - ~250.000 calc/sec
+	 * Hardware AES-NI is about 10x faster - ~2 million calc/sec
+	 */
+	private static final String PROVIDER = "SunJCE";
 	
 	private static Cipher cipher;
-	private static SecureRandom randomSecureRandom; 
+	
+	private AlgorithmParameterSpec ivspec;
+	private SecretKey keyspec;
+	private int size;
 
-	private IvParameterSpec ivspec;
-	private SecretKeySpec keyspec;
-
-	static {
-		try {
-			cipher = Cipher.getInstance("AES/CTR/NoPadding");	
-			randomSecureRandom = SecureRandom.getInstanceStrong();
-		} catch (GeneralSecurityException e) {
-			LOG.error(e.getMessage(), e);
-		}
+	public static AlgorithmParameterSpec toVector(final byte[] iv, final AlgorithmParameterSpec def) {
+		return Objects.isNull(iv) ? def : ( iv.length == 12 ? new GCMParameterSpec(128, iv) : new IvParameterSpec(iv));
 	}
-		
+	
 	/**
 	 * AES instance factory
 	 * @return
 	 * @throws IOException 
 	 */
 	public static Aes get() throws IOException {
-		Aes crypt = new Aes();
+		final Aes crypt = new Aes();
 		return crypt;
 	}
 
@@ -60,42 +65,100 @@ final class Aes {
 	 */
 	public Aes() throws IOException {
 		super();		
-		final byte[] k = getRandomString(16);
-		final byte[] i = getRandomString(16);
+		final byte[] k = SecurityProvider.getRandomString(16);
+		final byte[] i = SecurityProvider.getRandomString(16);
 		init(k, i);
 	}
 
-	public Aes(final byte[] data) throws IOException {
-		validate(data, 32);
-		final byte[] aesKey = Arrays.copyOfRange(data, 0, 16);
-		final byte[] aesIV = Arrays.copyOfRange(data, 16, 32);
-		init(aesKey, aesIV);
-	}
-	
-	public Aes(final byte[] key, final byte[] iv) throws IOException {
-		init(key, iv);
-	}
-	
-	private void init(final byte[] key, final byte[] iv) throws IOException {
-		validate(key, 16);
-		validate(iv, 16);
-		keyspec = new SecretKeySpec(key, "AES");
-		ivspec = new IvParameterSpec(iv);				
+
+	public Aes(final byte[] secretKey) throws IOException {
+		Objects.requireNonNull(secretKey, "Parameter undefined");
+		final int len = secretKey.length;
+		if (!(len == 16 || len == 32 || len == 28)) {
+			throw new IOException("Invalid AES key length");
+		}
+		if (len == 32) {
+			init(Arrays.copyOfRange(secretKey, 0, 16), Arrays.copyOfRange(secretKey, 16, 32));
+		} else if (len == 28) {
+			init(Arrays.copyOfRange(secretKey, 0, 16), Arrays.copyOfRange(secretKey, 16, 12));
+		} else {
+			init(secretKey, secretKey);
+		}
 	}
 
-	private void validate(final byte[] data, final int len) throws IOException {
-		if (Objects.isNull(data) || data.length != len) {
-			throw new IOException("Invalid AES encryption key!");
-		}				
+	public Aes(final SecretKey keyspec, final AlgorithmParameterSpec ivspec) throws IOException {
+		super();
+		this.keyspec = keyspec;
+		this.ivspec = ivspec;
+		initSize(AES_GCM);
+	}
+
+	public Aes(final SecretKey keyspec) throws IOException {
+		super();
+		this.keyspec = keyspec;
+		initSize(AES_GCM);
+	}
+
+	public Aes(final byte[] secretKey, final byte[] vector) throws IOException {
+		setSecretKey(secretKey);
+		setIv(vector);
+		initSize(vector.length == 12 ? AES_GCM : AES_CTR);
+	}
+
+
+	void init(final String secretKey, final String vector) throws IOException {
+		setSecretKey(secretKey);
+		setIv(vector);
+		initSize(vector.length() == 12 ? AES_GCM : AES_CTR);
+	}
+
+	void init(final byte[] secretKey, final byte[] vector) throws IOException {
+		setSecretKey(secretKey);
+		setIv(vector);
+		initSize(vector.length == 12 ? AES_GCM : AES_CTR);
+	}
+
+	private void initSize(final String transformation) throws IOException {
+		try {
+			cipher = Cipher.getInstance(transformation, PROVIDER);
+			size = cipher.getBlockSize();
+		} catch (final Exception e) {
+			final String msg = Utils.toMessage(e);
+			LOG.error(msg);
+			LOG.debug(msg, e);
+			throw new IOException(e);
+		}
+	}
+
+	public void setSecretKey(final String secretKey) throws IOException {
+		final int len = Utils.length(secretKey);
+		if (!(len == 16 || len == 32)) {
+			throw new IOException("Invalid AES key length");
+		}
+		keyspec = new SecretKeySpec(secretKey.getBytes(ASCII), "AES");
 	}
 	
-	/**
-	 * Create AES IV-KEY byte array
-	 * @return
-	 */
-	protected byte [] getSpec() {
-		return ByteBuffer.allocate(32).put(ivspec.getIV()).put(keyspec.getEncoded()).array();
+	public void setSecretKey(final byte[] secretKey) throws IOException {
+		Objects.requireNonNull(secretKey, "Parameter undefined");
+		final int len = secretKey.length;
+		if (!(len == 16 || len == 32)) {
+			throw new IOException("Invalid AES key length");
+		}
+		keyspec = new SecretKeySpec(secretKey, "AES");
 	}
+	
+	public void setIv(final String iv) {
+		setIv(iv.getBytes(ASCII));
+	}
+	
+	public void setIv(final byte[] iv) {
+		ivspec = toVector(iv, null);
+	}
+	
+	public byte[] encoded() {
+		return Arrays.copyOf(keyspec.getEncoded(), keyspec.getEncoded().length);
+	}
+
 	
 	/**
 	 * Encrypt text with provided initialization vector 
@@ -104,7 +167,7 @@ final class Aes {
 	 * @return
 	 * @throws Exception
 	 */
-	private byte[] encryptData(final String text, final IvParameterSpec iv) throws Exception {
+	private byte[] encryptData(final String text, final AlgorithmParameterSpec iv) throws Exception {
 
 		if (Objects.isNull(text) || text.length() == 0) {
 			throw new Exception("Empty string");
@@ -114,7 +177,7 @@ final class Aes {
 
 		try {
 			cipher.init(Cipher.ENCRYPT_MODE, keyspec, iv);
-			encrypted = cipher.doFinal(padString(text).getBytes(UTF8));
+			encrypted = cipher.doFinal(Utils.padString(text).getBytes(UTF8));
 		} catch (Exception e) {
 			LOG.error(e.getMessage());
 			throw e;
@@ -127,104 +190,28 @@ final class Aes {
 	 * Encrypts string to hex string
 	 */
 	public String encrypt(final String text) throws Exception {
-		return bytesToHex(encryptData(text, ivspec));
+		return Utils.bytesToHex(encryptData(text, ivspec));
 	}
 
-	/**
-	 * Create random aes key and initialization vector
-	 * @param size
-	 * @return
-	 */
-	protected static byte[] getRandom(final int size)  {
-		final byte[] iv = new byte[size];
-		randomSecureRandom.nextBytes(iv);
-		return iv;
+
+	boolean isGCM() {
+		return AES_GCM.equalsIgnoreCase(cipher.getAlgorithm());
 	}
+
+	public int vectorSize() {
+		return isGCM() ? 12 : 16;
+	}
+
+	public int tagSize() {
+		return isGCM() ? 16 : 0;
+	}
+
+	public Cipher getCipher() {
+		return cipher;
+	}	
 	
-	/**
-	 * Helper 
-	 * @param size
-	 * @return
-	 */
-	protected static byte[] getRandomString(final int size)  {
-		
-		final ByteBuffer cb = ByteBuffer.allocate(size);
-		
-        for (int i = 0; i < size; i++) {
-            int rndIndex = randomSecureRandom.nextInt(ALPHANUM.length);
-            cb.put(ALPHANUM[rndIndex]);
-        }
-        return cb.array();
-	}
-	
-	/**
-	 * Blank padding for AES algorithm
-	 * 
-	 * @param source
-	 * @return
-	 */
-	public static String padString(final String source) {
-
-		final char paddingChar = ' ';
-		final int size = 16;
-		final int x = source.length() % size;
-		final int padLength = size - x;
-
-		final StringBuilder sb = new StringBuilder(source);
-
-		for (int i = 0; i < padLength; i++) {
-			sb.append(paddingChar);
-		}
-
-		return sb.toString();
+	public boolean isValid() {
+		return size > 0 && keyspec != null && ivspec != null;
 	}
 
-	/**
-	 * Converts raw bytes to string hex
-	 * 
-	 * @param data
-	 * @return
-	 */
-	public static String bytesToHex(final byte[] data) {
-
-		if (Objects.isNull(data)) {
-			return null;
-		}
-
-		int len = data.length;
-		final StringBuilder sb = new StringBuilder();
-
-		for (int i = 0; i < len; i++) {
-			if ((data[i] & 0xFF) < 16) {
-				sb.append("0");
-				sb.append(Integer.toHexString(data[i] & 0xFF));
-			} else {
-				sb.append(Integer.toHexString(data[i] & 0xFF));
-			}
-		}
-		return sb.toString();
-	}
-
-	/**
-	 * Convert string hex to raw byte's
-	 * 
-	 * @param str
-	 * @return
-	 */
-	public static byte[] hexToBytes(final String str) {
-
-		if (Objects.isNull(str) || str.length() < 2) {
-			return null;
-		}
-
-		final int len = str.length() / 2;
-		byte[] buffer = new byte[len];
-
-		for (int i = 0; i < len; i++) {
-			buffer[i] = (byte) Integer.parseInt(str.substring(i * 2, i * 2 + 2), 16);
-		}
-
-		return buffer;
-	}
-	
 }

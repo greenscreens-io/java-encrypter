@@ -282,7 +282,7 @@ public final class Builder {
 		return token;
 	}
 
-	private TnLogin getLogin() {
+	private TnLogin getLogin(int version) {
 
 		final int otpToken = getOtpToken();
 		final TnLogin login = new TnLogin();
@@ -294,7 +294,6 @@ public final class Builder {
 		login.setDisplayName(displayName);
 		login.setDriver(driver);
 		login.setHost(host);
-		login.setIpAddress(ipAddress);
 		login.setLib(lib);
 		login.setMenu(menu);
 		login.setPassword(password);
@@ -307,6 +306,12 @@ public final class Builder {
 		login.setExp(getExpiration());
 		login.setExpMode(expMode);
 
+		if (version <6) {
+			login.setIpAddress(ipAddress);			
+		} else {
+			login.setIp(ipAddress);
+		}
+		
 		return login;
 	}
 
@@ -356,7 +361,7 @@ public final class Builder {
 		final TnAuth auth = JsonUtil.parse(TnAuth.class, data);
 
 		setTimestamp(auth.getTs());
-		final TnLogin login = getLogin();
+		final TnLogin login = getLogin(auth.getVer());
 
 		return JsonUtil.stringify(login);
 	}
@@ -383,7 +388,9 @@ public final class Builder {
 	 * @return
 	 */
 	private String getFormat(final int version) {
-		if (version > 5 || isModern()) {
+		if (version > 5 ) {
+			return "%s%s#/login?d=%s&k=%s&i=%s&s=%s&v=%s";
+		} else if (isModern()) {
 			return "%s%s?d=%s&k=%s&v=%s&t=1";
 		} else {
 			return "%s%s?d=%s&k=%s&v=%s";			
@@ -397,20 +404,27 @@ public final class Builder {
 	 * @throws Exception
 	 */
 	private URI dataToUriECDH(final TnAuth auth) throws Exception {
-		
+
+		final PublicKey serverKey = SharedSecret.decode(auth.getKey());
 		final KeyPair keyPair = SharedSecret.newKeyPair();	
-		final Aes aes = SharedSecret.generateShared(auth.getKey(), keyPair.getPrivate());
+		
+		final byte [] salt  = SecurityProvider.getRandom(48);
+		final byte [] iv = SecurityProvider.getRandom(12); // AEC GCM 12, CTR - 16
+		
+		final Aes aes = SharedSecret.initDerivedKey(serverKey, keyPair.getPrivate(), salt, iv);
 		
 		setTimestamp(auth.getTs());
-		final TnLogin login = getLogin();
+		final TnLogin login = getLogin(auth.getVer());
 
 		final String key = SharedSecret.flatten(keyPair);
 		final String data = aes.encrypt(login.toJson());
+		final String i = Utils.bytesToHex(iv);
+		final String s = Utils.bytesToHex(salt);
 		
 		final String v = Integer.toString(Math.abs(Long.toString(appID).hashCode()));
 		final String format = getFormat(auth.getVer());
-		final String s = String.format(format, url, LOGIN_URL, data, key, v);
-		return URI.create(s);
+		final String uri = String.format(format, url, LOGIN_URL, data, key, i, s, v);
+		return URI.create(uri);
 	}
 
 	/**
@@ -425,10 +439,10 @@ public final class Builder {
 		final PublicKey pk = RsaUtil.getPublicKey(auth.getKey());
 
 		setTimestamp(auth.getTs());
-		final TnLogin login = getLogin();
+		final TnLogin login = getLogin(auth.getVer());
 
 		final String aesJson = aesCrypt.encrypt(login.toJson());
-		final String enc = RsaUtil.encrypt(aesCrypt.getSpec(), pk, isModern());
+		final String enc = RsaUtil.encrypt(aesCrypt.encoded(), pk, isModern());
 		final String v = Integer.toString(Math.abs(Long.toString(appID).hashCode()));
 		
 		final String format = getFormat(auth.getVer());		
@@ -448,11 +462,11 @@ public final class Builder {
 		final PublicKey pk = RsaUtil.getPublicKey(auth.getKey());
 
 		setTimestamp(auth.getTs());
-		final TnLogin login = getLogin();
+		final TnLogin login = getLogin(auth.getVer());
 
 		final String json = JsonUtil.stringify(login);
 		final String aesJson = aesCrypt.encrypt(json);
-		final String enc = RsaUtil.encrypt(aesCrypt.getSpec(), pk, isModern());
+		final String enc = RsaUtil.encrypt(aesCrypt.encoded(), pk, isModern());
 		final String v = Integer.toString(Long.toString(appID).hashCode());
 
 		final String format = getFormat(auth.getVer());
