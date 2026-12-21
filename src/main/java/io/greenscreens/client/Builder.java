@@ -441,12 +441,12 @@ public final class Builder {
 		setTimestamp(auth.getTs());
 		final TnLogin login = getLogin(auth.getVer());
 
-		final String aesJson = aesCrypt.encrypt(login.toJson());
-		final String enc = RsaUtil.encrypt(aesCrypt.encoded(), pk, isModern());
+		final String data = aesCrypt.encrypt(login.toJson());
+		final String key = RsaUtil.encrypt(aesCrypt.encoded(), pk, isModern());
 		final String v = Integer.toString(Math.abs(Long.toString(appID).hashCode()));
 		
 		final String format = getFormat(auth.getVer());		
-		return URI.create(String.format(format, url, LOGIN_URL, aesJson, enc, v));
+		return URI.create(String.format(format, url, LOGIN_URL, data, key, v));
 	}
 	
 	/**
@@ -455,23 +455,6 @@ public final class Builder {
 	 */
 	private boolean isModern() {
 		return url.startsWith("https");
-	}
-		
-	public URI build(final TnAuth auth) throws Exception {
-		final Aes aesCrypt = Aes.get();
-		final PublicKey pk = RsaUtil.getPublicKey(auth.getKey());
-
-		setTimestamp(auth.getTs());
-		final TnLogin login = getLogin(auth.getVer());
-
-		final String json = JsonUtil.stringify(login);
-		final String aesJson = aesCrypt.encrypt(json);
-		final String enc = RsaUtil.encrypt(aesCrypt.encoded(), pk, isModern());
-		final String v = Integer.toString(Long.toString(appID).hashCode());
-
-		final String format = getFormat(auth.getVer());
-		final String s = String.format(format, url, LOGIN_URL, aesJson, enc, v);
-		return URI.create(s);
 	}
 
 }

@@ -11,8 +11,12 @@ import io.greenscreens.client.Builder.ExpirationMode;
 
 public class ClientExample {
 
-	public static final String URL  = "http://localhost:9080";
+	public static final String URL  = "http://localhost:8080";
 	public static final String SSL_URL = "https://localhost:8443";
+	
+	// to get FID for testing purposes, 
+	// use http://localhost:8080/terminal/fingerprint.jsp
+	public static final int FID = 2001952890;
 	
 	public static void main(String[] args) throws Exception {
 		testPlain();
@@ -28,10 +32,11 @@ public class ClientExample {
 	 * @throws Exception
 	 */
 	public static void testPlain() throws Exception {
-		Builder builder = Builder.get(URL, 2120041804, null, null);
+		
+		Builder builder = Builder.get(URL, FID, null, null);
 		builder.setUUID("DEMO").setHost("DEMO");
 		builder.setUser("DEMO").setPassword("DEMO");
-		//builder.setDisplayName("DSPGSADMIN");
+		builder.setDisplayName("DSPGSADMIN");
 		builder.setIpAddress("127.0.0.1");
 		
 		builder.setExpiration(30, TimeUnit.SECONDS);
@@ -46,7 +51,7 @@ public class ClientExample {
 	
 	/**
 	 * If username / passwords used, security is based on password timeout,
-	 * Additionally, use fixed display name and autoincrement disabled in admin console 
+	 * Additionally, use fixed display name and auto-increment disabled in admin console 
 	 * to prevent reuse generated URL  
 	 * @throws Exception
 	 */

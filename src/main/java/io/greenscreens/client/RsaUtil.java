@@ -99,7 +99,8 @@ enum RsaUtil {
 	 */
 	public static String encrypt(final byte[] data, final PublicKey key, final boolean modern) throws InvalidKeyException, NoSuchAlgorithmException, NoSuchPaddingException, InvalidAlgorithmParameterException, NoSuchProviderException, IllegalBlockSizeException, BadPaddingException {
     	final byte [] enc = encryptData(data, key, modern);
-    	return Base64.getUrlEncoder().encodeToString(enc);		
+    	return Utils.bytesToHex(enc);
+    	// return Base64.getUrlEncoder().encodeToString(enc);		
 	}
     
     /**

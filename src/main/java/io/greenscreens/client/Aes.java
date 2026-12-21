@@ -4,6 +4,7 @@
 package io.greenscreens.client;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.security.spec.AlgorithmParameterSpec;
@@ -155,10 +156,19 @@ final class Aes {
 		ivspec = toVector(iv, null);
 	}
 	
-	public byte[] encoded() {
-		return Arrays.copyOf(keyspec.getEncoded(), keyspec.getEncoded().length);
+	public byte[] getIV() {
+		if (ivspec instanceof GCMParameterSpec) {
+			return ((GCMParameterSpec) ivspec).getIV();
+		}
+		return ((IvParameterSpec) ivspec).getIV();
 	}
-
+	
+	public byte[] encoded() {
+		return ByteBuffer.allocate(vectorSize() + keyspec.getEncoded().length)
+		.put(getIV())
+		.put(keyspec.getEncoded())
+		.array();
+	}
 	
 	/**
 	 * Encrypt text with provided initialization vector 
