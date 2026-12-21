@@ -1,3 +1,6 @@
+/*
+ * Copyright (C) 2015 - 2027 Green Screens Ltd.
+ */
 package io.greenscreens.sample;
 
 import java.io.PrintWriter;
@@ -8,6 +11,7 @@ import org.slf4j.LoggerFactory;
 
 import io.greenscreens.client.Builder;
 import io.greenscreens.client.Utils;
+
 
 enum ServletHelper {
 	;

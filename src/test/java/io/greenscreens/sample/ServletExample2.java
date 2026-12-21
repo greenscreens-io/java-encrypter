@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2015 - 2022 Green Screens Ltd.
+ * Copyright (C) 2015 - 2027 Green Screens Ltd.
  */
 package io.greenscreens.sample;
 
@@ -22,7 +22,6 @@ public class ServletExample2 extends HttpServlet {
 	
 	private static final long serialVersionUID = 1L;
 	private static final Logger LOG = LoggerFactory.getLogger(ServletExample.class);
-	
 
 	/**
 	 * Use fingerprint.js inside browser to generate browser id

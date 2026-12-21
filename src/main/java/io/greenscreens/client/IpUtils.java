@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2015, 2022  Green Screens Ltd.
+ * Copyright (C) 2015 - 2027 Green Screens Ltd.
  */
 package io.greenscreens.client;
 
@@ -47,7 +47,7 @@ public enum IpUtils {
 	private static String detectIP(final String ip) {
 
 		String tmp = null;
-		boolean found = false;
+		boolean found = false; 
 
 		final StringTokenizer tokenizer = new StringTokenizer(Utils.normalize(ip), ",");
 		

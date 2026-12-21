@@ -28,7 +28,7 @@ dependencies {
 }
 
 group = 'io.greenscreens'
-version = '2.0.1'
+version = '2.4.0'
 description = 'greenscreens-client'
 java.sourceCompatibility = JavaVersion.VERSION_1_9
 
