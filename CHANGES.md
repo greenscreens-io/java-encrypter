@@ -1,3 +1,8 @@
+v2.4.0 21.12.2026
+===================
+ - Updated GSv5 encryption
+ - Updated GSv6 encryption
+ 
 v2.3.0 28.04.2026
 ===================
  - Update minimum Java 9 version
