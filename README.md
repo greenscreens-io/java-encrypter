@@ -14,9 +14,9 @@ Java URL Encrypter is an integration library to create encrypted web terminal ac
 Green Screens Server uses an URL token binding to the client browser as a default.
 
 Client binding uses 3 modes: 
- - FINGERPRINT - browser uninque ID + client IP 
+ - FINGERPRINT - browser unique ID + client IP 
  - HASH - Client IP based only
- - NONE 
+ - NONE - no binding used
 
 Client IP address is required for INGERPRINT  and HASH mode. Make sure the web server is properly configured when used behind the proxy t oget proper IP address.  
 
